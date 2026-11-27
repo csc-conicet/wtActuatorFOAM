@@ -111,9 +111,16 @@ void Foam::fv::wtActuatorSource::constructNodesPosList()
         label cellId = mesh().findCell(cartCoord); // TODO: cellID may be -1 if cell is in other proc
         nodesCellId_.append(cellId);
 
-        if (samplingPosOld_)
+        if (samplingPosOld_ or meshTypeSelect == MESH_SECTORS)
         {
-            cartCoord = computeNodePosition(nodesList_[n][0], nodesList_[n][3], thetaMeshOld_rad);
+            if(samplingPosOld_)
+            {
+                cartCoord = computeNodePosition(nodesList_[n][0], nodesList_[n][3], thetaMeshOld_rad);
+            }
+            else
+            {
+                cartCoord = computeNodePosition(nodesList_[n][0], nodesList_[n][3], thetaMesh_rad);
+            }
             cellId = mesh().findCell(cartCoord); // TODO: cellID may be -1 if cell is in other proc
         }
 

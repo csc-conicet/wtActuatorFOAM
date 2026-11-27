@@ -107,7 +107,8 @@ public:
     enum meshType
     {
         MESH_RINGS,
-        MESH_LINES
+        MESH_LINES,
+        MESH_SECTORS
     };
 
     //- Names for actuator mesh
@@ -311,6 +312,7 @@ protected:
         // Nodes list construction
         void constructNodesList_rings();
         void constructNodesList_lines();
+        void constructNodesList_sectors();
 
         // Smearing factor scaling initialization
         void initializeEpsilonScaling();

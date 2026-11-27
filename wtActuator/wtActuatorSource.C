@@ -64,6 +64,7 @@ Foam::fv::wtActuatorSource::meshType_
 ({
     { wtActuatorSource::MESH_RINGS, "rings" },
     { wtActuatorSource::MESH_LINES, "lines" },
+    { wtActuatorSource::MESH_SECTORS, "sectors" },
 });
 
 const Foam::Enum<Foam::fv::wtActuatorSource::inductionType>
@@ -186,8 +187,8 @@ void Foam::fv::wtActuatorSource::constructNodesList_lines()
     label linesNumber = readScalar(coeffs_.subOrEmptyDict("linesParam").lookup("linesNumber"));
     samplingPosOld_ = coeffs_.subOrEmptyDict("linesParam").lookupOrDefault<bool>("samplingPosOld", false);
 
-    Info << "       Nodes per line: " << nodesPerLine << endl;
     Info << "       Number of lines: " << linesNumber << endl;
+    Info << "       Nodes per line: " << nodesPerLine << endl;
     if (samplingPosOld_)
     {
         Info << "       Velocity sampling position: OLD " << endl;
@@ -199,7 +200,7 @@ void Foam::fv::wtActuatorSource::constructNodesList_lines()
 
 
     scalar delta = maxR_ / (nodesPerLine - 0.5);    // Distance between nodes in same line
-    scalar dTitaRing = 2 * M_PI / linesNumber;         // Angle between lines [rad]
+    scalar dTitaLine = 2 * M_PI / linesNumber;         // Angle between lines [rad]
 
     // Set up a list with unique node radial positions
     for(label i = 0; i < nodesPerLine; i++)
@@ -218,7 +219,7 @@ void Foam::fv::wtActuatorSource::constructNodesList_lines()
 
     for(label line = 0; line < linesNumber; line++)
     {
-        scalar thetaNode_rad = dTitaRing * line;    // Angular position of each node [rad] (couter-clockwise from the positive z as seen from the front)
+        scalar thetaNode_rad = dTitaLine * line;    // Angular position of each node [rad] (couter-clockwise from the positive z as seen from the front)
         for(label i = 1; i < nodesPerLine; i++)
         {
             scalar rNode = rNodeList_[i];
@@ -229,6 +230,97 @@ void Foam::fv::wtActuatorSource::constructNodesList_lines()
             nodesList_.append(nodePolarCoord); // (r, theta, area, theta_samp) list
             nodesNumber_++;
         }
+    }
+
+    nodesPosList_.reserve(nodesNumber_);
+    nodesCellId_.reserve(nodesNumber_);
+    nodesPosList_samp.reserve(nodesNumber_);
+    nodesCellId_samp.reserve(nodesNumber_);
+}
+
+void Foam::fv::wtActuatorSource::constructNodesList_sectors()
+{//minSep_
+    Info << "    - Sectors node distribution" << endl;
+
+    label sectorsNumber = readScalar(coeffs_.subOrEmptyDict("sectorParam").lookup("sectorsNumber"));
+    scalar sectorAngle = readScalar(coeffs_.subOrEmptyDict("sectorParam").lookup("sectorAngle"));
+    // scalar samplingPos = readScalar(coeffs_.subOrEmptyDict("sectorParam").lookup("samplingPosition")); // default to local sampling
+    scalar samplingPos = coeffs_.subOrEmptyDict("sectorParam").lookupOrDefault<scalar>("samplingPosition", 2); // default to local sampling
+    scalar frontWeight = readScalar(coeffs_.subOrEmptyDict("sectorParam").lookup("frontWeight"));
+    scalar rearWeight = readScalar(coeffs_.subOrEmptyDict("sectorParam").lookup("rearWeight"));
+    samplingPosOld_ = coeffs_.subOrEmptyDict("linesParam").lookupOrDefault<bool>("samplingPosOld", false);
+
+    Info << "       Number of sectors: " << sectorsNumber << endl;
+    Info << "       Sector angle: " << sectorAngle << endl;
+    
+    label nodesPerLine = ceil(maxR_ / minSep_) + 1;
+    scalar delta = maxR_ / (nodesPerLine - 0.5);            // Distance between nodes in same line
+    label linesperSector = ceil(sectorAngle * maxR_ / minSep_) + 1;
+    Info << "       Number of lines per sector: " << linesperSector << endl;
+    Info << "       Nodes per line: " << nodesPerLine << endl;
+    if((0.0 <= samplingPos) and (samplingPos <= 1.0))
+    {
+        Info << "       Velocity sampling position: " << samplingPos << endl;
+    }
+    else
+    {
+        Info << "       Velocity sampling position: local " << endl;
+    }
+
+    if (samplingPosOld_)
+    {
+        Info << "       Velocity sampling position: OLD " << endl;
+    } 
+    else
+    {
+        Info << "       Velocity sampling position: NEW " << endl;
+    }
+
+    scalar dTitaSector = 2 * M_PI / sectorsNumber;            // Angle between sectors [rad]
+    scalar dTitaLines = sectorAngle / (linesperSector - 1); // Angle between lines in a sector [rad]
+
+    // Set up a list with unique node radial positions
+    for(label i = 0; i < nodesPerLine; i++)
+    {
+        rNodeList_.append(delta * i);
+    }
+
+    nodesNumber_ = 0;       // Nodes in the actuator mesh (to be accumulated)
+
+    // Central node first
+    scalar areaNode = M_PI * pow(delta / 2, 2); // Area corresponding to central node
+    // vector nodePolarCoord = vector(0, 0, areaNode);
+    FixedList<scalar, 4> nodePolarCoord({0, 0, areaNode, 0});
+    nodesList_.append(nodePolarCoord);
+    nodesNumber_++;
+
+    scalar cumNodeWeights = frontWeight * linesperSector  - (frontWeight - rearWeight) * linesperSector / 2;    // Normalization factor for node weights
+    for(label sector = 0; sector < sectorsNumber; sector++)
+    {
+        for(label line = 0; line < linesperSector; line++)
+        {
+            scalar thetaNode_rad = dTitaSector * sector + dTitaLines * line;    // Angular position of each node [rad] (couter-clockwise from the positive z as seen from the front)
+            scalar thetaNodeSamp_rad = thetaNode_rad;   // Local Sampling
+            if((0.0 <= samplingPos) and (samplingPos <= 1.0))   // Whole sector nodes sampled at same line
+            {
+                thetaNodeSamp_rad = dTitaSector * sector + samplingPos * sectorAngle;
+            }
+
+            scalar nodeWeight = frontWeight - line * (frontWeight - rearWeight) / (linesperSector - 1);
+            for(label i = 1; i < nodesPerLine; i++)
+            {
+                scalar rNode = rNodeList_[i];
+                scalar sectorAreaNode = M_PI * (pow(rNode + (delta / 2), 2) - pow(rNode - (delta / 2), 2)) / sectorsNumber; // Area correspondinr to each nodes
+                areaNode = sectorAreaNode * nodeWeight / cumNodeWeights;
+                // Info << "Node: " << nodesNumber_ << ", nodeWeight: " << nodeWeight << ", cumNodeWeights: " << cumNodeWeights << endl;
+
+                // vector nodePolarCoord = vector(rNode, thetaNode_rad, areaNode, thetaNode_rad);
+                FixedList<scalar, 4> nodePolarCoord({rNode, thetaNode_rad, areaNode, thetaNodeSamp_rad});
+                nodesList_.append(nodePolarCoord); // (r, theta, area, theta_samp) list
+                nodesNumber_++;
+            }
+        }
+
     }
 
     nodesPosList_.reserve(nodesNumber_);
@@ -333,7 +425,9 @@ void Foam::fv::wtActuatorSource::checkData() const
     if (fabs(nodesAreaSum - diskArea_) > (0.01 * diskArea_)) // difference should be less than 1% of disk area
     {
         FatalErrorInFunction
-            << "fabs(nodesAreaSum - diskArea_) > (0.01 * diskArea_)"
+            << "fabs(nodesAreaSum - diskArea_) > (0.01 * diskArea_)" << endl
+            << "diskArea_: " << diskArea_ << endl
+            << "nodesAreaSum: " << nodesAreaSum << endl
             << abort(FatalError);
     }
 }
@@ -435,6 +529,11 @@ Foam::fv::wtActuatorSource::wtActuatorSource(
             constructNodesList_lines();
             break;
         }
+        case MESH_SECTORS:
+        {
+            constructNodesList_sectors();
+            break;
+        }
         case MESH_RINGS:
         default:
         {
@@ -502,7 +601,7 @@ Foam::fv::wtActuatorSource::wtActuatorSource(
                 outActuators = new std::ofstream("outActuators.csv");
                 (*outActuators) << "----- wtActuator output file -----" << std::endl;
                 (*outActuators) << "Actuator name, time [s], Uref [m/s], Ud [m/s], Cp, Ct, omega [rad/s], pitch [deg], "
-                                << "Power(Uref, Cp) [W], Thrust(Uref, Ct) [N], Torque [Nm]" << std::endl;
+                                << "Power(Uref-Cp) [W], Thrust(Uref-Ct) [N], Torque [Nm]" << std::endl;
                 outActuators->close();
                 delete outActuators;
             }

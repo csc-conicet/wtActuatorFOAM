@@ -1,15 +1,15 @@
-<center><img src="./wtactuatorfoam.png" width="800"></center>
+<center><img src="./img/wtactuatorfoam.png" width="800"></center>
 
 # wtActuatorFOAM
 
 **Yet another actuator library to simulate wind turbines in OpenFOAM**
 
 
-wtActuatorFOAM is a high-performance actuator library that enables the CFD simulation of thousands of turbines based on OpenFOAM. It was developed with the goal of being easy to install, use and extend, making it suitable for both industrial and research applications.
+wtActuatorFOAM is a high-performance actuator library that enables the CFD simulation of thousands of turbines based on modern OpenFOAM distributions. It was developed with the goal of being easy to install, use and extend, making it suitable for both industrial and research applications.
 
 ## Features
 
-### Actuator models
+### Actuator force calculation models
 
 - **`uniform`**: Forces computed according to uniform thrust and torque distributions  (may be corrected by tip/root factors.)
 
@@ -25,33 +25,40 @@ wtActuatorFOAM is a high-performance actuator library that enables the CFD simul
 
 
 Some of the characteristics of different actuator models are summarized in the table bellow.
-<center><img src="./actuatorsTable.png" width="800"></center>
+<center><img src="./img/actuatorsTable.png" width="800"></center>
 
 
 ### Meshes
+
+<center>
+<img src="./img/rings_mesh.png" width="250">
+<img src="./img/lines_mesh.png" width="250">
+<img src="./img/sectors_mesh.png" width="250">
+</center>
+
 - Rings: actuator nodes arranged in rings, reduce computational cost while preserving accuracy.
 - Lines: actuator nodes arranged in lines. Needed for actuator line (AL) simulations.
+- Sectors: actuator nodes arranged in lines grouped in sectors. Needed for actuator sector (AS) simulations.
 
 ### Mesh movement
 - Fixed actuator meshes.
-- Self orienting actuator meshes.
+- Self orienting actuator meshes (according to wind direction).
 - Rotating actuator meshes:
   - fixed angular speed.
   - variable angular speed from turbine specifications.
 
 ### Other features
 - Multiple induction methods.
+- Wind velocity sampling: new/old position
 - Root correction: Glauert and Sorensen methods.
 - Tip correction: Prandtl, Glauert and Shen methods (AD.) Variable scaling of smearing factor (AL.)
 - Parameterized weighted averaging of disk speed.
 - Parameterized nodal force smearing.
 
 
-
-
 ## Installation
 
-wtActuatorFOAM was tested on openfoam.com v2412. May work on other versions as well, but not tested yet.
+wtActuatorFOAM was tested on openfoam.com v2312 and later. May work on other versions as well, but not tested yet.
 
 1. clone this repository
         `git clone ...`
@@ -72,6 +79,14 @@ To run a case, you need to add `wtActuator` to the `libs` entry in the `controlD
 Refer to the `fvOptions` file in the `system` directory of each tutorial case for configuration details. Each `wtActuator` object is associated to a cellSet defined in the `topoSetDict` of the case.
 
 Each tutorial case has `./Allrun_(serial|parallel)` files with the sequence for running a case. The parallel version requires OpenFOAM to be installed with the proper MPI libraries.
+
+### Unsteady simulations
+
+Recommended timesteps:
+
+- Actuator line: timestep such that the blade tip doesn't traverse more than one cell per timestep.
+
+- Actuator sector: such that the blade traverses the width of one sector in one timestep.
 
 
 ### Output
@@ -104,6 +119,7 @@ Then the nodal forces of each combination need to be averaged for each radial po
 1. [**uniformFlow_2Turbines_mini:**](./tutorials/uniformFlow_2Turbines_mini) Minimalist case for testing purposes (2 turbines.)
 1. [**uniformFlow_2Turbines:**](./tutorials/uniformFlow_2Turbines) 2 turbines case.
 1. [**uniformFlow_2Turbines_AL:**](./tutorials/uniformFlow_2Turbines_AL) 2 turbines case (AL model.)
+1. [**uniformFlow_2Turbines_AS:**](./tutorials/uniformFlow_2Turbines_AS) 2 turbines case (AS model.)
 1. [**ablFlow_Scalability:**](./tutorials/ablFlow_Scalability) Extremely large case designed to test the library's scalability behaviour.
 
 

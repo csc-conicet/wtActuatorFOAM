@@ -65,18 +65,32 @@ disk0
     // // lines actuator mesh parameters
     // linesParam
     // {
+    //     linesNumber                 $blades;
     //     nodesPerLine                30;
-    //     linesNumber                 3;
     //     // samplingPosOld              false; // Actuator velocity sampling @ old position 
     //                                        // [true (old position), false (new position - default)]
     // }
 
+    // actuatorMesh                sectors; // [rings, lines, sectors]
+    // // sector actuator mesh parameters
+    // sectorParam
+    // {
+    //     sectorsNumber               $blades;
+    //     sectorAngle                 0.5;
+    //     samplingPosition            0.6; // Actuator velocity sampling between front (0) and rear (1) limits
+    //                                      // if outside the [0, 1] range local sampling adopted (default)
+    //     // samplingPosOld              false; // Actuator velocity sampling @ old position 
+    //                                        // [true (old position), false (new position - default)]
+    //     frontWeight                 1;
+    //     rearWeight                  1;
+    // }
+
     // Mesh rotation options
-    // meshRotation                integ;
+    // meshRotation                integ;   // [none (default), const, integ]
     // meshRotParam
     // {
-    //     thetaMesh_ini               0.0;
-    //     omegaMesh_ini               1;
+    //     thetaMesh_ini               0.0; // Initial rotor position
+    //     omegaMesh_ini               1;   // Initial rotor speed
     // }
 
     // Actuator model used to compute aerodynamical forces [uniform, airfoil, numeric, adaptive, analytic]
