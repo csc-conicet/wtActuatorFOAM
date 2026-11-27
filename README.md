@@ -31,9 +31,7 @@ Some of the characteristics of different actuator models are summarized in the t
 ### Meshes
 
 <center>
-<img src="./img/rings_mesh.png" width="250">
-<img src="./img/lines_mesh.png" width="250">
-<img src="./img/sectors_mesh.png" width="250">
+<img src="./img/meshes.png" width="800">
 </center>
 
 - Rings: actuator nodes arranged in rings, reduce computational cost while preserving accuracy.
